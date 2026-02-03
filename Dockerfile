@@ -1,24 +1,26 @@
-# Gunakan versi AL2023 yang lebih baru
-FROM public.ecr.aws/lambda/python:3.11-al2023
+# Gunakan base image yang sudah berisi browser engine
+FROM mcr.microsoft.com/playwright/python:v1.58.0-jammy
 
-# Install dependencies sistem yang dibutuhkan Chromium di Amazon Linux 2023
-RUN dnf install -y \
-    atk cups-libs gtk3 libXcomposite libXcursor libXdamage libXext \
-    libXi libXrandr libXscrnsaver libXtst pango at-spi2-atk \
-    libXshmfence alsa-lib nss mesa-libgbm
+# Install AWS Lambda Runtime Interface Client (RIC) agar Docker bisa jalan di Lambda
+RUN pip install awslambdaric
 
-# Install python libraries
+# Tentukan direktori kerja
+WORKDIR /var/task
+
+# Copy requirements dan install
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Set HOME agar Playwright bisa menginstal browser di lokasi yang benar
-ENV PLAYWRIGHT_BROWSERS_PATH=/var/lang/playwright-browsers
-
-# Install Playwright browser Chromium
+# Install browser Playwright secara spesifik di folder yang bisa diakses Lambda
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN playwright install chromium
 
-# Copy code
+# Copy file kode aplikasi
 COPY app.py .
 
-# Command untuk Lambda
-CMD ["app.handler"]
+# Beri izin akses untuk folder home (penting untuk Lambda)
+ENV HOME=/tmp
+
+# Set entrypoint untuk Lambda Runtime
+ENTRYPOINT [ "/usr/bin/python", "-m", "awslambdaric" ]
+CMD [ "app.handler" ]
